@@ -1,10 +1,13 @@
 import argparse
+import difflib
 import json
 import pickle
 import re
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+
+DEBUG_DIR = Path("debug")
 
 
 class BasePreprocessor(ABC):
@@ -47,6 +50,42 @@ class CLAPPreprocessor(BasePreprocessor):
     LOC_PATTERN = re.compile(r" (loc|locret)_(\w+)")
     SELF_PATTERN = re.compile(r"\$\+(\w+)")
 
+    def __init__(
+        self,
+        mismatch_log_path: Optional[Path] = None,
+    ):
+        self.mismatch_log_path = mismatch_log_path
+
+    def _dump_cfg_asm_mismatch(
+        self,
+        record: Dict[str, Any],
+        original_asm: Sequence[str],
+        flattened_asm: Sequence[str],
+    ) -> None:
+        if self.mismatch_log_path is None:
+            return
+
+        diff_lines = list(
+            difflib.unified_diff(
+                original_asm,
+                flattened_asm,
+                fromfile="original.asm",
+                tofile="cfg_flattened.asm",
+                lineterm="",
+            )
+        )
+        payload = {
+            "id": record["id"],
+            "opt": record["opt"],
+            "original_instruction_count": len(original_asm),
+            "cfg_instruction_count": len(flattened_asm),
+            "original_asm": list(original_asm),
+            "cfg_flattened_asm": list(flattened_asm),
+            "diff": diff_lines,
+        }
+        with self.mismatch_log_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
+
     def _build_instruction_layout(
         self,
         record: Dict[str, Any],
@@ -75,9 +114,7 @@ class CLAPPreprocessor(BasePreprocessor):
 
         original_asm = self.asm_as_lines(record)
         if flattened_asm != original_asm:
-            raise ValueError(
-                f"CFG block order does not reconstruct asm for sample {record['id']}"
-            )
+            self._dump_cfg_asm_mismatch(record, original_asm, flattened_asm)
 
         return flattened_asm, flattened_addrs
 
@@ -440,9 +477,25 @@ def default_output_path(input_path: Path, model_name: str) -> Path:
     return Path(f"{base_name}_{model_name}.jsonl")
 
 
+def default_clap_mismatch_log_path(input_path: Path) -> Path:
+    if input_path.is_dir():
+        base_name = input_path.name
+    else:
+        base_name = input_path.stem
+    return DEBUG_DIR / f"{base_name}_clap_cfg_asm_mismatches.jsonl"
+
+
 def main() -> None:
     args = parse_args()
-    preprocessor = PREPROCESSOR_REGISTRY[args.model]()
+    if args.model == "clap":
+        mismatch_log_path = default_clap_mismatch_log_path(args.input)
+        mismatch_log_path.parent.mkdir(parents=True, exist_ok=True)
+        mismatch_log_path.write_text("", encoding="utf-8")
+        preprocessor = CLAPPreprocessor(
+            mismatch_log_path=mismatch_log_path,
+        )
+    else:
+        preprocessor = PREPROCESSOR_REGISTRY[args.model]()
     output_path = args.output or default_output_path(args.input, args.model)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 

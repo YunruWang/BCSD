@@ -77,7 +77,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=str, required=True, choices=["clap", "jtrans", "nova_student"])
     parser.add_argument("--data", type=str, required=True)
-    parser.add_argument("--jtrans_path", type=str, default="/home/ra72yeq/projects/Embedding_Paper/jTrans/models/jTrans-finetune")
+    parser.add_argument("--jtrans_path", type=str, default="./jTrans/models/jTrans-finetune")
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--save_path", type=str, default=None)
     args = parser.parse_args()

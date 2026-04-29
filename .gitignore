@@ -7,3 +7,5 @@ asm2vec_weights/
 *.log
 __pycache__/
 *.pyc
+jTrans/models/jTrans-finetune/pytorch_model.bin
+jTrans/models/jTrans-pretrain/pytorch_model.bin

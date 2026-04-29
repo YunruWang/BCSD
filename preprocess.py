@@ -47,7 +47,7 @@ class BasePreprocessor(ABC):
 class CLAPPreprocessor(BasePreprocessor):
     model_name = "clap"
 
-    LOC_PATTERN = re.compile(r" (loc|locret)_(\w+)")
+    BRANCH_TARGET_PATTERN = re.compile(r" (loc|locret|sub)_(\w+)")
     SELF_PATTERN = re.compile(r"\$\+(\w+)")
 
     def __init__(
@@ -153,7 +153,7 @@ class CLAPPreprocessor(BasePreprocessor):
             current_addr = instr_addrs[idx]
 
             if stripped_inst.startswith("j"):
-                for prefix, target_addr_hex in self.LOC_PATTERN.findall(inst):
+                for prefix, target_addr_hex in self.BRANCH_TARGET_PATTERN.findall(inst):
                     target_addr = int(target_addr_hex, 16)
                     target_idx = addr_to_instr_index.get(target_addr)
                     if target_idx is None:
